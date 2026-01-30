@@ -97,47 +97,30 @@ mcp:
     search: mcp.github.search_repositories
 ```
 
-## Running Amplifier as MCP Server
+## Exposing Amplifier as an MCP Server
 
-Expose Amplifier's capabilities to other MCP clients (Claude Desktop, VS Code Copilot):
+To expose Amplifier's capabilities to other MCP clients (Claude Desktop, VS Code Copilot, LobeHub), use the standalone **amplifier-mcp-server**.
 
-### Starting the Server
+### Installation
+
+Clone and set up the standalone server:
 
 ```bash
-amplifier serve --mcp --port 3000
-```
-
-### Configuration
-
-```yaml
-mcp_server:
-  enabled: true
-  port: 3000
-  
-  # Expose specific tools
-  expose_tools:
-    - read_file
-    - write_file
-    - bash
-    - grep
-    - glob
-  
-  # Hide internal tools
-  hide_tools:
-    - recipes
-    - todo
+git clone https://github.com/ramparte/amplifier-mcp-server.git
+cd amplifier-mcp-server
+uv sync
 ```
 
 ### Claude Desktop Integration
 
-Add to your Claude Desktop config (`claude_desktop_config.json`):
+Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
 
 ```json
 {
   "mcpServers": {
     "amplifier": {
-      "command": "amplifier",
-      "args": ["serve", "--mcp"]
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/amplifier-mcp-server", "python", "amplifier_mcp_server.py"]
     }
   }
 }
@@ -145,18 +128,49 @@ Add to your Claude Desktop config (`claude_desktop_config.json`):
 
 ### VS Code Copilot Integration
 
-Add to your VS Code settings:
+Add to your VS Code MCP settings:
+
+1. Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac)
+2. Type "MCP: Open User Configuration"
+3. Add the configuration:
 
 ```json
 {
-  "github.copilot.chat.mcpServers": {
+  "servers": {
     "amplifier": {
-      "command": "amplifier",
-      "args": ["serve", "--mcp"]
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/amplifier-mcp-server", "python", "amplifier_mcp_server.py"]
     }
   }
 }
 ```
+
+### LobeHub Integration
+
+If LobeHub supports MCP clients, configure it similarly:
+
+```json
+{
+  "mcpServers": {
+    "amplifier": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/amplifier-mcp-server", "python", "amplifier_mcp_server.py"]
+    }
+  }
+}
+```
+
+### HTTP Mode (Optional)
+
+For networked deployments, run the server in HTTP mode:
+
+```bash
+cd amplifier-mcp-server
+uv run python amplifier_mcp_server.py --http --port 8765
+```
+
+Then configure clients to connect via HTTP/SSE instead of stdio.
 
 ## Compatibility Notes
 
@@ -225,17 +239,26 @@ mcp:
 
 ## Troubleshooting
 
-### Server Won't Start
+### MCP Server Won't Start (Consuming MCP servers in Amplifier)
 
 1. Check the command exists: `which npx`
 2. Verify environment variables are set
-3. Check server logs: `amplifier logs --mcp filesystem`
+3. Check Amplifier session logs for MCP connection errors
 
 ### Tools Not Appearing
 
-1. Verify server connection: `amplifier mcp status`
-2. Check tool discovery: `amplifier mcp tools <server-name>`
-3. Restart the server: `amplifier mcp restart <server-name>`
+1. Verify the MCP server started successfully
+2. Check that the server is configured in `settings.yaml`
+3. Review the Amplifier session logs for tool discovery errors
+
+### amplifier-mcp-server Issues (Exposing Amplifier to MCP clients)
+
+1. Check server logs in the MCP client (Claude Desktop, VS Code)
+2. Verify `uv` is installed and accessible: `which uv`
+3. Verify Amplifier is installed: `which amplifier`
+4. Ensure API keys are set in your shell environment (`.bashrc`, `.zshrc`)
+
+For detailed troubleshooting of the standalone server, see the [amplifier-mcp-server README](https://github.com/ramparte/amplifier-mcp-server).
 
 ### Connection Timeouts
 
@@ -248,3 +271,9 @@ mcp:
     - name: slow-server
       timeout: 120
 ```
+
+## References
+
+- [amplifier-mcp-server](https://github.com/ramparte/amplifier-mcp-server) - Standalone server for exposing Amplifier to MCP clients
+- [MCP Specification](https://modelcontextprotocol.io/) - Official Model Context Protocol documentation
+- [Anthropic MCP Servers](https://github.com/anthropics/mcp-servers) - Official MCP server implementations
